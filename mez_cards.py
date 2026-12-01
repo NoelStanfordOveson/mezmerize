@@ -14,6 +14,8 @@ from mez_common import BUILTIN_DECKS, csv_path
 MASTER_FILE = "master.csv"
 BACKUP_FILE = "master.bak"
 FIELDS = ["acronym", "full_name", "description"]
+MASTER_FIELDS = FIELDS + ["notes"]
+NOTE_SEPARATOR = "|"
 
 
 # 1a. read_rows(filename)
@@ -26,7 +28,10 @@ FIELDS = ["acronym", "full_name", "description"]
 # 2f. deck_notes(card)
 # 2g. closest_version(card, rows)
 # 2h. merge_identical(cards)
-# 3. update_master
+# 3. update_master(old_entry, new_entry)
+# 4a. split_notes(text)
+# 4b. notes_for(card)
+# 4c. save_notes(card, notes)
 
 
 # 1. Deck files
@@ -53,6 +58,7 @@ def read_rows(filename):
                 "acronym": acronym,
                 "full_name": full_name,
                 "description": description,
+                "notes": (row.get("notes") or "").strip(),              # Blank in deck files
             })
     return rows
 
@@ -66,7 +72,8 @@ def write_sorted(filename, rows):
     if filename == MASTER_FILE:
         shutil.copy2(csv_path(MASTER_FILE), csv_path(BACKUP_FILE))      # back up master first
     with open(csv_path(filename), mode="w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=FIELDS, lineterminator="\n")
+        fieldnames = MASTER_FIELDS if filename == MASTER_FILE else FIELDS
+        writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -178,12 +185,15 @@ def merge_identical(cards):
 def update_master(old_entry, new_entry):
     """Apply the version rule to master.csv after the decks have been saved."""
     master_rows = read_rows(MASTER_FILE)
+    old_position = find_row(master_rows, old_entry)
+    notes = master_rows[old_position]["notes"] if old_position is not None else ""
 
     position = find_row(master_rows, new_entry)
     if position is None:
-        master_rows.append(new_entry)                                   # new version: add it
+        master_rows.append({**new_entry, "notes": notes})               # new version: add it, notes and all
     else:
-        master_rows[position] = new_entry                               # already there: take the new spelling
+        kept = master_rows[position]["notes"] or notes
+        master_rows[position] = {**new_entry, "notes": kept}            # already there: take the new spelling
 
     if not decks_with_version(old_entry):                               # no deck uses the old version anymore
         position = find_row(master_rows, old_entry)
@@ -191,3 +201,30 @@ def update_master(old_entry, new_entry):
             master_rows.pop(position)
 
     write_sorted(MASTER_FILE, master_rows)
+
+
+# 4. Notes: kept in master.csv only, one field per version, separated by NOTE_SEPARATOR
+# 4a. Split a notes field into a list of notes
+def split_notes(text):
+    """Return the notes in text as a list, each trimmed, blanks dropped."""
+    return [note.strip() for note in text.split(NOTE_SEPARATOR) if note.strip()]
+
+# 4b. The notes for this card's version
+def notes_for(card):
+    """Return the list of notes master.csv keeps for this card's version ([] if none)."""
+    master_rows = read_rows(MASTER_FILE)
+    position = find_row(master_rows, card)
+    if position is None:
+        return []
+    return split_notes(master_rows[position]["notes"])
+
+# 4c. Save the notes for this card's version
+def save_notes(card, notes):
+    """Write the list of notes to this card's version in master.csv. Return False if master lacks it."""
+    master_rows = read_rows(MASTER_FILE)
+    position = find_row(master_rows, card)
+    if position is None:
+        return False
+    master_rows[position]["notes"] = f" {NOTE_SEPARATOR} ".join(notes)
+    write_sorted(MASTER_FILE, master_rows)
+    return True
