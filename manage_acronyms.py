@@ -5,6 +5,7 @@ logic itself (reading, comparing, writing) lives in mez_cards, one floor down.
 """
 import ctypes
 from ctypes import wintypes
+import textwrap
 
 from mez_common import (BUILTIN_DECKS, clear_screen, print_mode_banner, print_wrapped,
                         CARD_WIDTH, overwrite_line, read_key, input_or_esc, say_goodbye,
@@ -13,7 +14,7 @@ from mez_common import (BUILTIN_DECKS, clear_screen, print_mode_banner, print_wr
                         SAVE_CURSOR, RESTORE_CURSOR, ERASE_BELOW)
 from mez_cards import (MASTER_FILE, BACKUP_FILE, FIELDS, read_rows, write_sorted, deck_file_for,
                        version_of, find_row, decks_with_acronym, decks_with_version, update_master,
-                       deck_notes)
+                       deck_notes, notes_for)
 
 RESULT_LEAD = colored("RESULT:  ", BLUE)                                # every RESULT line starts with this
 NO_CHANGES = colored("NO CHANGES", BLUE)                                # as in "NO CHANGES were made."
@@ -59,6 +60,7 @@ LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lo
 # 4n. save_recent(recent, acronym)
 # 4o. recents_window(recent, place)
 # 4p. print_recents(recent, place)
+# 4q. print_notes(notes)
 
 # 5. Edit
 # 5a. ask_for_edits
@@ -401,6 +403,7 @@ def show_full_card(card, title=None, labels=None, holds=True):
     print(f"ACRONYM:     {card['acronym']}")
     print_wrapped("FULL NAME:   ", card["full_name"])
     print_wrapped("DESCRIPTION: ", card["description"])
+    print_notes(notes_for(card))
     print("=" * CARD_WIDTH)
 
 # 4b. Show the CAUTION card: a titled star box with the card's fields and the files that will change
@@ -872,6 +875,22 @@ def print_recents(recent, place):
     sideways = "    " + colored("\u2190  \u2192", GREEN) if place >= 0 else ""   # left and right only in the list
     print(color_keys(" " * len(RECENTS_LEAD) + "(\u2191 = earlier" + sideways + "    \u2193 = more recent)"))
     print()
+
+# 4q. Print the NOTES: line, each note on its own line after a bullet
+def print_notes(notes):
+    """
+    Print NOTES: with each note on its own line after a bullet. A long note wraps under
+    its text, not under the bullet, and a link is never split. No notes: NOTES: alone.
+    """
+    if not notes:
+        print("NOTES:")
+        return
+    for number, note in enumerate(notes):
+        lead = "NOTES:       \u2022 " if number == 0 else "             \u2022 "
+        wrapper = textwrap.TextWrapper(width=CARD_WIDTH, initial_indent=lead,
+                                       subsequent_indent=" " * len(lead),
+                                       break_long_words=False, break_on_hyphens=False)
+        print(wrapper.fill(note))
 
 
 # 5. Edit

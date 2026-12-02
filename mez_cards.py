@@ -14,8 +14,8 @@ from mez_common import BUILTIN_DECKS, csv_path
 MASTER_FILE = "master.csv"
 BACKUP_FILE = "master.bak"
 FIELDS = ["acronym", "full_name", "description"]
-MASTER_FIELDS = FIELDS + ["notes"]
-NOTE_SEPARATOR = "|"
+MASTER_FIELDS = FIELDS + ["notes"]                                      # only master.csv keeps notes
+NOTE_SEPARATOR = "|"                                                    # between notes in the notes field
 
 
 # 1a. read_rows(filename)

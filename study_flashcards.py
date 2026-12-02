@@ -13,8 +13,8 @@ from mez_common import (BUILTIN_DECKS, CARD_WIDTH, DATA_FOLDER, clear_screen, cs
                         input_or_esc, load_all_builtin, load_flashcards, overwrite_line,
                         print_mode_banner, print_wrapped, read_key, say_goodbye,
                         color_keys, menu_key, SAVE_CURSOR, RESTORE_CURSOR, ERASE_BELOW)
-from mez_cards import FIELDS, merge_identical
-from manage_acronyms import lookup_acronym, print_decks, show_deck_finder
+from mez_cards import FIELDS, merge_identical, notes_for
+from manage_acronyms import lookup_acronym, print_decks, print_notes, show_deck_finder
 
 VALUE_COLUMN = 13                                                           # a card's values start here
 BANNER_LINES = 3                                                            # height of the study banner
@@ -41,6 +41,7 @@ def draw_card(card, number, total, hidden=()):
     print(f"ACRONYM:     {shown['acronym']}")
     print_wrapped("FULL NAME:   ", shown["full_name"])
     print_wrapped("DESCRIPTION: ", shown["description"])
+    print_notes([] if hidden else notes_for(card))
     print("=" * CARD_WIDTH)
 
 # 1b. Measure a card at its full size
@@ -51,6 +52,12 @@ def card_height(card):
     decks = ", ".join(label.replace(" ", "\u00a0") for label in labels)
     for text in (decks, card["full_name"], card["description"]):
         lines += len(textwrap.wrap(text, CARD_WIDTH - VALUE_COLUMN)) or 1   # a blank field still takes a line
+    notes = notes_for(card)
+    for note in notes:                                                      # the bullet takes 2 more columns
+        lines += len(textwrap.wrap(note, CARD_WIDTH - VALUE_COLUMN - 2,
+                                   break_long_words=False, break_on_hyphens=False))
+    if not notes:
+        lines += 1                                                          # NOTES: alone still takes a line
     return lines
 
 # 1c. Show one card, then fill it in on ENTER
