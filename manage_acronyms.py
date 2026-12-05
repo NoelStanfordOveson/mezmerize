@@ -26,6 +26,7 @@ RECENTS_LEAD = "Recents: "                                              # the le
 LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lookup's typing prompt
 NOTES_KEYS = (colored("ENTER", GREEN) + " on a blank line = done"       # the keys while adding notes
               + "     " + color_keys("ESC = cancel this note"))
+NEW_CARD_RULE = " NEW CARD ".center(CARD_WIDTH, "-")                    # the top of a card being typed in
 
 
 # 1. Pre-filled typing (Windows console)
@@ -170,6 +171,7 @@ def ask_for_entry(label, acronym=None):
     """
     print(color_keys("\nEnter the new acronym.     (ESC = back to the deck list)\n"))
 
+    print(NEW_CARD_RULE)
     print_decks([label], holds=False)                                   # not in this deck yet
     start = acronym or ""
     if start.islower():
@@ -189,6 +191,7 @@ def ask_for_entry(label, acronym=None):
     clear_screen()                                                      # redraw with the notes keys on top
     print_mode_banner("ADD AN ACRONYM")
     print(f"\nAdd notes, one per line (optional).\n{NOTES_KEYS}\n")
+    print(NEW_CARD_RULE)
     print_decks([label], holds=False)
     print(f"Acronym:     {acronym}")
     print_wrapped("Full name:   ", full_name)
