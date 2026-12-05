@@ -14,7 +14,7 @@ from mez_common import (BUILTIN_DECKS, clear_screen, print_mode_banner, print_wr
                         SAVE_CURSOR, RESTORE_CURSOR, ERASE_BELOW)
 from mez_cards import (MASTER_FILE, BACKUP_FILE, FIELDS, read_rows, write_sorted, deck_file_for,
                        version_of, find_row, decks_with_acronym, decks_with_version, update_master,
-                       deck_notes, notes_for)
+                       deck_notes, notes_for, save_notes, split_notes, NOTE_SEPARATOR)
 
 RESULT_LEAD = colored("RESULT:  ", BLUE)                                # every RESULT line starts with this
 NO_CHANGES = colored("NO CHANGES", BLUE)                                # as in "NO CHANGES were made."
@@ -24,6 +24,8 @@ RECENT_FILE = "recent.txt"                                              # recent
 RECENT_COUNT = 25                                                       # how many recent lookups to keep
 RECENTS_LEAD = "Recents: "                                              # the lead on the Recents line
 LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lookup's typing prompt
+NOTES_KEYS = (colored("ENTER", GREEN) + " on a blank line = done"       # the keys while adding notes
+              + "     " + color_keys("ESC = cancel this note"))
 
 
 # 1. Pre-filled typing (Windows console)
@@ -36,7 +38,7 @@ LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lo
 # 3. Interactive
 # 3a. ask_for_entry(label, acronym=None)
 # 3b. ok_to_add(entry, label, deck_rows, master_rows)
-# 3c. confirm_add(entry, label, files)
+# 3c. confirm_add(entry, label, files, notes)
 # 3d. save_entry(entry, label, filename)
 # 3e. add_to_deck(label, filename)
 # 3f. add_another()
@@ -45,7 +47,8 @@ LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lo
 
 # 4. Manage Elements
 # 4a. show_full_card(card, title=None, labels=None, holds=True)
-# 4b. show_caution(sections, entry=None, labels=None, holds=False, title="CAUTION", caution=True)
+# 4b. show_caution(sections, entry=None, labels=None, holds=False, title="CAUTION", caution=True,
+#                  notes=None)
 # 4c. ask_or_cancel(draw, question, keys, verb, words=())
 # 4d. lookup_acronym(flashcards, deck_name)
 # 4e. lookup_all_decks()
@@ -61,6 +64,7 @@ LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lo
 # 4o. recents_window(recent, place)
 # 4p. print_recents(recent, place)
 # 4q. print_notes(notes)
+# 4r. one_per_version(editable)
 
 # 5. Edit
 # 5a. ask_for_edits
@@ -82,7 +86,15 @@ LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lo
 # 8a. confirm_move
 # 8b. move_card
 
-# 9. Main program loop
+# 9. Notes
+# 9a. draw_notes(card, notes, message=None)
+# 9b. pick_note(notes, verb)
+# 9c. result_line(word, text)
+# 9d. choose_note_target(card)
+# 9e. show_notes(card)
+# 9f. ask_for_notes(lead)
+
+# 10. Main program loop
 
 
 # 1. Pre-filled typing (Windows console)
@@ -152,9 +164,9 @@ def choose_target_deck():
 def ask_for_entry(label, acronym=None):
     """
     Show the deck, then ask for acronym, full name, and
-    description.
+    description. Then redraw with the notes keys on top and ask for notes.
     If an acronym is passed in (from a lookup), it starts typed in, ready to edit.
-    Returns a dict, or None if ESC was pressed at any prompt.
+    Returns a dict, or None if ESC was pressed before the notes.
     """
     print(color_keys("\nEnter the new acronym.     (ESC = back to the deck list)\n"))
 
@@ -174,10 +186,20 @@ def ask_for_entry(label, acronym=None):
     if description is None:
         return None
 
+    clear_screen()                                                      # redraw with the notes keys on top
+    print_mode_banner("ADD AN ACRONYM")
+    print(f"\nAdd notes, one per line (optional).\n{NOTES_KEYS}\n")
+    print_decks([label], holds=False)
+    print(f"Acronym:     {acronym}")
+    print_wrapped("Full name:   ", full_name)
+    print_wrapped("Description: ", description)
+    notes = ask_for_notes("Notes:       ")
+
     return {
         "acronym": acronym.strip(),
         "full_name": full_name.strip(),
         "description": description.strip(),
+        "notes": notes,                                                 # a list; empty if none were typed
     }
 
 # 3b. Check for duplicates before adding
@@ -256,7 +278,7 @@ def ok_to_add(entry, label, deck_rows, master_rows):
     return add_anyway()
 
 # 3c. Show the PENDING WRITE card; ask before saving; on ESC, redraw it with the result
-def confirm_add(entry, label, files):
+def confirm_add(entry, label, files, notes):
     """
     Show what will be saved on a clean screen. Return True for ENTER. On ESC,
     redraw the screen without the CAUTION title, show the RESULT, and return False.
@@ -267,7 +289,7 @@ def confirm_add(entry, label, files):
         print_mode_banner("ADD AN ACRONYM")
         print()
         show_caution([(heading, files)], entry=entry, labels=[label], holds=state == "confirmed",
-                     title="PENDING WRITE", caution=state == "ask")
+                     title="PENDING WRITE", caution=state == "ask", notes=notes)
 
     whole_label = label.replace(" ", "\u00a0")                          # keep the deck name on one line
     return ask_or_cancel(draw, f"Add this card to {whole_label} now?",
@@ -285,20 +307,27 @@ def save_entry(entry, label, filename):
     if not ok_to_add(entry, label, deck_rows, master_rows):
         return False
 
+    in_master = find_row(master_rows, entry)                            # this version's row in master, if any
+    position = in_master
+    if position is None:
+        position = find_row(master_rows, dict(entry, description=""))   # the same card with no description yet
+    old_notes = split_notes(master_rows[position]["notes"]) if position is not None else []
+    notes = old_notes + entry["notes"]                                  # the new notes go last
+
     files = [filename]
-    if find_row(master_rows, entry) is None:                            # master doesn't have this version yet
+    if in_master is None or entry["notes"]:                             # master needs the version, or the notes
         files.append(MASTER_FILE)
-    if not confirm_add(entry, label, files):
+    if not confirm_add(entry, label, files, notes):
         return False
 
     deck_rows.append(entry)
     write_sorted(filename, deck_rows)
     if MASTER_FILE in files:
-        backlog = find_row(master_rows, dict(entry, description=""))    # the same card with no description yet
-        if backlog is None:
-            master_rows.append(entry)
+        row = {**entry, "notes": f" {NOTE_SEPARATOR} ".join(notes)}     # the master row, with every note
+        if position is None:
+            master_rows.append(row)
         else:
-            master_rows[backlog] = entry                                # fill in the description
+            master_rows[position] = row                                 # also fills in a backlog's description
         write_sorted(MASTER_FILE, master_rows)
 
     print()
@@ -407,12 +436,14 @@ def show_full_card(card, title=None, labels=None, holds=True):
     print("=" * CARD_WIDTH)
 
 # 4b. Show the CAUTION card: a titled star box with the card's fields and the files that will change
-def show_caution(sections, entry=None, labels=None, holds=False, title="CAUTION", caution=True):
+def show_caution(sections, entry=None, labels=None, holds=False, title="CAUTION", caution=True,
+                 notes=None):
     """
     Print the CAUTION card. sections is a list of (heading, files) pairs: one heading,
     then its files lined up at column 13. caution=False draws a plain star line instead
     of the title (used once the card is answered). The caller prints its own question.
     holds=True colors the deck names orange (the decks hold this card right now).
+    notes, a list, adds the NOTES: line under the card's fields (None leaves it off).
     """
     if caution:
         print(f" ⚠️  {title}  ⚠️ ".center(CARD_WIDTH, "*"))
@@ -424,6 +455,8 @@ def show_caution(sections, entry=None, labels=None, holds=False, title="CAUTION"
         print(f"ACRONYM:     {entry['acronym']}")
         print_wrapped("FULL NAME:   ", entry["full_name"] or "(blank)")
         print_wrapped("DESCRIPTION: ", entry["description"] or "(blank)")
+        if notes is not None:
+            print_notes(notes)
         print()
 
     for heading, files in sections:
@@ -561,14 +594,12 @@ def lookup_acronym(flashcards, deck_name):
         keys = ["enter", "esc", "q", "a"]
         if matches or last_card:
             keys.append("+")
-        actions = ["A = add"]                                           # add is offered on every lookup
-
-        if any(deck_file_for(card["deck"]) for card in matches):
-            keys += ["e", "d", "c", "m"]
-            actions += ["E = edit", "D = delete", "C = copy", "M = move"]
 
         print()
-        print(color_keys("    ".join(actions)))
+        if any(deck_file_for(card["deck"]) for card in matches):
+            keys += ["e", "d", "c", "m", "n"]
+            print(color_keys("E = edit    D = delete    C = copy    M = move    N = notes"))
+        print(color_keys("A = add"))                                    # add is offered on every lookup, just above navigation
         finder = "+ = decks    " if matches or last_card else ""
         print(color_keys(f"ENTER = new lookup    {finder}ESC = menu    Q = quit"), end="", flush=True)
 
@@ -582,6 +613,7 @@ def lookup_acronym(flashcards, deck_name):
             if card is not None and open_finder(card) == "quit":
                 return "quit"
             continue                                                    # same query: redraw the cards
+
         if action == "a":
             choice, added = add_from_lookup(query)
             for card in added:                                          # show new cards in this lookup
@@ -592,6 +624,7 @@ def lookup_acronym(flashcards, deck_name):
                 return leaving()
             if choice == "quit":
                 return "quit"
+
         elif action == "e":
             scope = choose_edit_scope(matches)
             if scope is not None:
@@ -606,6 +639,7 @@ def lookup_acronym(flashcards, deck_name):
                 leave = next_step()
                 if leave:
                     return leave
+
         elif action == "d":
             scope = choose_edit_scope(matches, "Delete")
             if scope is not None:
@@ -618,15 +652,11 @@ def lookup_acronym(flashcards, deck_name):
                 leave = next_step()
                 if leave:
                     return leave
+
         elif action == "c":
             editable = [(number, card) for number, card in enumerate(matches, start=1)
                         if deck_file_for(card["deck"])]
-            versions = []                                               # the first match of each version
-            seen = set()
-            for number, card in editable:
-                if version_of(card) not in seen:
-                    seen.add(version_of(card))
-                    versions.append((number,card))
+            versions = one_per_version(editable)
             if len(versions) == 1:
                 card = versions[0][1]
             else:
@@ -643,6 +673,7 @@ def lookup_acronym(flashcards, deck_name):
                     leave = next_step(card if result else None)
                     if leave:
                         return leave
+
         elif action == "m":
             editable = [(number, card) for number, card in enumerate(matches, start=1)
                         if deck_file_for(card["deck"])]
@@ -664,6 +695,21 @@ def lookup_acronym(flashcards, deck_name):
                     leave = next_step({**card, "deck": result} if result else None)
                     if leave:
                         return leave
+
+        elif action == "n":
+            editable = [(number, card) for number, card in enumerate(matches, start=1)
+                        if deck_file_for(card["deck"])]
+            versions = one_per_version(editable)
+            if len(versions) == 1:
+                card = versions[0][1]
+            else:
+                picked = pick_from_matches(versions, "Notes", allow_all=False)
+                card = picked[0] if picked else None
+            if card is not None:
+                if show_notes(card) == "quit":
+                    return "quit"
+                redraw = True                                           # show the card again, with its notes
+
         elif action == "esc":
             return leaving()
         elif action == "q":
@@ -891,6 +937,17 @@ def print_notes(notes):
                                        subsequent_indent=" " * len(lead),
                                        break_long_words=False, break_on_hyphens=False)
         print(wrapper.fill(note))
+
+# 4r. Keep the first match of each version, with its number
+def one_per_version(editable):
+    """Return the (number, card) pairs with each version once: its first (lowest-numbered) match."""
+    versions = []
+    seen = set()
+    for number, card in editable:
+        if version_of(card) not in seen:
+            seen.add(version_of(card))
+            versions.append((number, card))
+    return versions
 
 
 # 5. Edit
@@ -1203,7 +1260,7 @@ def confirm_copy(card, label, filename, different, master_too):
             show_caution([(heading, files)], entry=card, labels=[label], holds=confirmed,
                          title="PENDING COPY", caution=state == "ask")
 
-    whole_label = label.replace(" ", "\u00a0")                      # keep deck names on one line
+    whole_label = label.replace(" ", "\u00a0")                          # keep deck names on one line
     whole_source = card["deck"].replace(" ", "\u00a0")
     if different:
         question = (f"A different version of {card['acronym']} already exists in "
@@ -1331,7 +1388,166 @@ def move_card(card):
     return label
 
 
-# 9. Main program loop
+# 9. Notes
+# 9a. Draw the notes screen: the top of the card, then its notes, numbered
+def draw_notes(card, notes, message=None):
+    """Draw the notes screen. message is a RESULT line from the last action, if any."""
+    clear_screen(margin=False)
+    print_mode_banner(f"NOTES - {card['acronym']}")
+    print()
+    print("=" * CARD_WIDTH)
+    print_decks(card.get("decks", [card["deck"]]))
+    print(f"ACRONYM:     {card['acronym']}")
+    print_wrapped("FULL NAME:   ", card["full_name"])
+    print()
+    print("NOTES:")
+    if not notes:
+        print("  (none yet)")
+    for number, note in enumerate(notes, start=1):
+        lead = f"  {number}. "
+        wrapper = textwrap.TextWrapper(width=CARD_WIDTH, initial_indent=lead,
+                                       subsequent_indent=" " * len(lead),
+                                       break_long_words=False, break_on_hyphens=False)
+        text = wrapper.fill(note)
+        print(menu_key(f"  {number}") + text[len(lead) - 1:])           # color the number, not the text
+    if message:
+        print()
+        message()
+    print()
+
+# 9b. Pick one note by number; skip the question when there's only one
+def pick_note(notes, verb):
+    """Return the position of the picked note (0 for note 1), or None for ESC."""
+    if len(notes) == 1:
+        return 0
+    keys = [str(number) for number in range(1, min(len(notes), 9) + 1)]
+    print(color_keys(f"{verb} which note? (1-{len(keys)})    ESC = cancel"), end="", flush=True)
+    choice = read_key(keys + ["esc"])
+    print()
+    if choice == "esc":
+        return None
+    return int(choice) - 1
+
+# 9c. Print a RESULT line with its result word in blue
+def result_line(word, text):
+    """Return a function that prints RESULT: <word>. <text> (RESULT: and the word in blue)."""
+    def show():
+        print_wrapped("RESULT:  ", f"{word}. {text}", lead_color=BLUE, words=(word,), words_color=BLUE)
+    return show
+
+# 9d. Pick the card a note is copied to
+def choose_note_target(card):
+    """Ask for an acronym; return its card (one per version, in master.csv), 'none', or None for ESC."""
+    acronym = input_or_esc("Copy to which acronym? (ESC = cancel): ")
+    if acronym is None or not acronym.strip():
+        return None
+    wanted = acronym.strip().casefold()
+    master_rows = read_rows(MASTER_FILE)
+    cards, missing = load_all_builtin()
+    matches = [found for found in cards if found["acronym"].casefold() == wanted
+               and find_row(master_rows, found) is not None and version_of(found) != version_of(card)]
+    versions = one_per_version(list(enumerate(matches, start=1)))
+    if not versions:
+        return "none"
+    if len(versions) == 1:
+        return versions[0][1]
+    print()
+    for number, found in versions:
+        show_full_card(found, title=f"Match {number} of {len(matches)}")
+    picked = pick_from_matches(versions, "Copy to", allow_all=False)
+    return picked[0] if picked else None
+
+# 9e. The notes screen: add, edit, delete, or copy one note at a time
+def show_notes(card):
+    """Show this card's notes and act on them until ESC. Return 'quit' for Q, otherwise None."""
+    if find_row(read_rows(MASTER_FILE), card) is None:
+        print()
+        print_wrapped("", f"Can't add notes: {card['acronym']} isn't in the master list.",
+                      words=("Can't add notes:",), words_color=BLUE)
+        print()
+        print(color_keys("ENTER or ESC = back    Q = quit"), end="", flush=True)
+        return "quit" if read_key(("enter", "esc", "q")) == "q" else None
+
+    message = None
+    while True:
+        notes = notes_for(card)
+        draw_notes(card, notes, message)
+        message = None
+        keys = ["a", "esc", "q"]
+        actions = "A = add a note"
+        if notes:
+            keys += ["e", "d", "c"]
+            actions += "    E = edit a note    D = delete a note"
+            print(color_keys(actions))
+            print(color_keys("C = copy a note"))
+        else:
+            print(color_keys(actions))
+        print(color_keys("ESC = back to card    Q = quit"), end="", flush=True)
+
+        action = read_key(keys)
+        print()
+        if action == "esc":
+            return None
+        if action == "q":
+            return "quit"
+
+        if action == "a":
+            draw_notes(card, notes)                                     # redraw without the key lines
+            print(f"Add notes, one per line.\n{NOTES_KEYS}")
+            added = ask_for_notes("Note:  ")
+            if added:
+                save_notes(card, notes + added)
+                count = "A note was" if len(added) == 1 else f"({len(added)}) notes were"
+                message = result_line("Saved", f"{count} added to {card['acronym']}.")
+
+        elif action == "e":
+            place = pick_note(notes, "Edit")
+            if place is not None:
+                print()
+                text = input_prefilled("Note: ", notes[place])
+                if text and text != notes[place]:
+                    notes[place] = text
+                    save_notes(card, notes)
+                    message = result_line("Saved", f"Note {place + 1} was edited.")
+
+        elif action == "d":
+            place = pick_note(notes, "Delete")
+            if place is not None:
+                print()
+                print_wrapped("", f"Delete note {place + 1} from {card['acronym']} now?")
+                if overwrite_line("ENTER = delete it     ESC = forget it") == "enter":
+                    notes.pop(place)
+                    save_notes(card, notes)
+                    message = result_line("Deleted", f"Note {place + 1} was removed from {card['acronym']}.")
+
+        elif action == "c":
+            place = pick_note(notes, "Copy")
+            if place is not None:
+                print()
+                target = choose_note_target(card)
+                if target == "none":
+                    message = lambda: print_wrapped("", "Can't copy: no other card with that acronym in the master list.",
+                                                    words=("Can't copy:",), words_color=BLUE)
+                elif target is not None:
+                    save_notes(target, notes_for(target) + [notes[place]])
+                    message = result_line("Copied", f"Note {place + 1} was added to {target['acronym']}.")
+
+# 9f. Type notes one per line until a blank line; ESC drops the note being typed
+def ask_for_notes(lead):
+    """
+    Ask for notes, one per line, each lined up under the first. A blank line ends
+    them; ESC drops only the note being typed. Return the notes typed (maybe none).
+    """
+    notes = []
+    while True:
+        note = input_or_esc(lead, width=CARD_WIDTH)
+        if note is None or not note.strip():
+            return notes                                                # ESC or a blank line: done
+        notes.append(note.strip())
+        lead = " " * len(lead)                                          # the next note lines up under the first
+
+
+# 10. Main program loop
 def main():
     """Show the manage-acronyms menu. Return 'back' (ESC) or 'quit' (Q)."""
     while True:
