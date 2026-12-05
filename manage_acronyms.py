@@ -1097,7 +1097,10 @@ def confirm_removal_in_master(card):
     Show the PENDING FINAL DELETE card for master.csv. Return True to remove it
     (R, then the acronym typed exactly). K or ESC keeps it as backlog; print that
     RESULT and return False.
+    The card's notes are shown too, since a removal takes them with it.
     """
+    notes = notes_for(card)                                             # read once, before anything changes
+
     def draw(state):
         if state == "confirmed":
             heading = "ERASED FROM:"
@@ -1113,7 +1116,7 @@ def confirm_removal_in_master(card):
                           "Keep it there as backlog, or remove it\u2014a removal "
                           f"can't be undone. R\u00a0will ask for {card['acronym']} to be typed exactly first.")
         print()
-        show_caution([(heading, [MASTER_FILE])], entry=card,
+        show_caution([(heading, [MASTER_FILE])], entry=card, notes=notes,
                      title="PENDING FINAL DELETE", caution=state == "ask")
 
     def kept():
