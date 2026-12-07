@@ -24,9 +24,10 @@ RECENT_FILE = "recent.txt"                                              # recent
 RECENT_COUNT = 25                                                       # how many recent lookups to keep
 RECENTS_LEAD = "Recents: "                                              # the lead on the Recents line
 LOOKUP_PROMPT = "Acronym to look up (ESC = menu): "                     # the lookup's typing prompt
-NOTES_KEYS = (colored("ENTER", GREEN) + " on a blank line = done"       # the keys while adding notes
-              + "     " + color_keys("ESC = cancel this note"))
+NOTES_KEYS = (color_keys("ENTER = add this note     ESC = cancel this note") + "\n"
+              + colored("ENTER", GREEN) + " on an empty line = done")   # the keys while adding notes
 NEW_CARD_RULE = " NEW CARD ".center(CARD_WIDTH, "-")                    # the top of a card being typed in
+ADDING_NOTES_RULE = " ADDING NOTES ".center(CARD_WIDTH, "-")            # the top of a card getting notes
 
 
 # 1. Pre-filled typing (Windows console)
@@ -93,7 +94,8 @@ NEW_CARD_RULE = " NEW CARD ".center(CARD_WIDTH, "-")                    # the to
 # 9c. result_line(word, text)
 # 9d. choose_note_target(card)
 # 9e. show_notes(card)
-# 9f. ask_for_notes(lead)
+# 9f. ask_for_notes(draw, save=None)
+# 9g. draw_adding(card, notes)
 
 # 10. Main program loop
 
@@ -188,15 +190,19 @@ def ask_for_entry(label, acronym=None):
     if description is None:
         return None
 
-    clear_screen()                                                      # redraw with the notes keys on top
-    print_mode_banner("ADD AN ACRONYM")
-    print(f"\nAdd notes, one per line (optional).\n{NOTES_KEYS}\n")
-    print(NEW_CARD_RULE)
-    print_decks([label], holds=False)
-    print(f"Acronym:     {acronym}")
-    print_wrapped("Full name:   ", full_name)
-    print_wrapped("Description: ", description)
-    notes = ask_for_notes("Notes:       ")
+    def draw(notes):
+        """Redraw the Add screen with the card typed so far and its notes."""
+        clear_screen()
+        print_mode_banner("ADD AN ACRONYM")
+        print("\nAdd notes, one at a time (optional).\n")
+        print(NEW_CARD_RULE)
+        print_decks([label], holds=False)
+        print(f"Acronym:     {acronym}")
+        print_wrapped("Full name:   ", full_name)
+        print_wrapped("Description: ", description)
+        print_notes(notes)
+
+    notes = ask_for_notes(draw)
 
     return {
         "acronym": acronym.strip(),
@@ -1405,6 +1411,7 @@ def draw_notes(card, notes, message=None):
     print_decks(card.get("decks", [card["deck"]]))
     print(f"ACRONYM:     {card['acronym']}")
     print_wrapped("FULL NAME:   ", card["full_name"])
+    print_wrapped("DESCRIPTION: ", card["description"])
     print()
     print("NOTES:")
     if not notes:
@@ -1498,11 +1505,9 @@ def show_notes(card):
             return "quit"
 
         if action == "a":
-            draw_notes(card, notes)                                     # redraw without the key lines
-            print(f"Add notes, one per line.\n{NOTES_KEYS}")
-            added = ask_for_notes("Note:  ")
+            added = ask_for_notes(lambda new: draw_adding(card, notes + new),
+                                  lambda new: save_notes(card, notes + new))
             if added:
-                save_notes(card, notes + added)
                 count = "A note was" if len(added) == 1 else f"({len(added)}) notes were"
                 message = result_line("Saved", f"{count} added to {card['acronym']}.")
 
@@ -1538,19 +1543,41 @@ def show_notes(card):
                     save_notes(target, notes_for(target) + [notes[place]])
                     message = result_line("Copied", f"Note {place + 1} was added to {target['acronym']}.")
 
-# 9f. Type notes one per line until a blank line; ESC drops the note being typed
-def ask_for_notes(lead):
+# 9f. Type notes one at a time; each one moves up into NOTES: as it's entered
+def ask_for_notes(draw, save=None):
     """
-    Ask for notes, one per line, each lined up under the first. A blank line ends
-    them; ESC drops only the note being typed. Return the notes typed (maybe none).
+    Draw the screen with the notes so far, then ask for one new note under the keys;
+    repeat. draw(notes) draws everything above the keys. save(notes), if given, saves
+    the notes so far after each one. ENTER on an empty line ends; ESC drops only the
+    note being typed and ends too. Return the new notes (maybe none).
     """
     notes = []
     while True:
-        note = input_or_esc(lead, width=CARD_WIDTH)
+        draw(notes)
+        print()
+        print(NOTES_KEYS)
+        print()
+        print("New note:")
+        note = input_or_esc("", width=CARD_WIDTH)                       # typed at the left edge, the full width
         if note is None or not note.strip():
-            return notes                                                # ESC or a blank line: done
+            return notes                                                # ESC or an empty line: done
+
         notes.append(note.strip())
-        lead = " " * len(lead)                                          # the next note lines up under the first
+        if save:
+            save(notes)                                                 # saved before the next one is typed
+
+# 9g. Draw the notes screen while notes are being added: the whole card, notes as bullets
+def draw_adding(card, notes):
+    """Draw the card under the ADDING NOTES rule, with every field and its notes so far."""
+    clear_screen(margin=False)
+    print_mode_banner(f"NOTES - {card['acronym']}")
+    print("\nAdd notes, one at a time.\n")
+    print(ADDING_NOTES_RULE)
+    print_decks(card.get("decks", [card["deck"]]))
+    print(f"ACRONYM:     {card['acronym']}")
+    print_wrapped("FULL NAME:   ", card["full_name"])
+    print_wrapped("DESCRIPTION: ", card["description"])
+    print_notes(notes)
 
 
 # 10. Main program loop
