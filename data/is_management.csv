@@ -16,6 +16,7 @@ GRC,"Governance, Risk, and Compliance",A holistic approach organizations use to 
 HCM,Human Capital Management,"The business processes and technologies used to recruit, manage, develop, compensate, and retain an organization’s workforce throughout the employee lifecycle."
 KPI,Key Performance Indicator,"A measurable value that indicates how effectively an individual, team, department, or organization is achieving a specific objective."
 M&A,Mergers & Acquisitions,"Refers to transactions in which companies combine with, purchase, or take control of other companies or business assets."
+MSSP,Managed Security Service Provider,"A third-party provider that remotely delivers, manages, monitors, and supports cybersecurity technologies and security operations for client organizations."
 MTTD,Mean Time to Detect,Measures the average time from the start of a security incident to its detection.
 MTTR,Mean Time to Respond,Measures the average time it takes an organization to respond to and recover from a security incident after detection.
 PII,Personally Identifiable Information,"Any information that can identify, distinguish, or trace an individual, alone or combined with other information."

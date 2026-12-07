@@ -53,6 +53,7 @@ KAG,Knowledge-Augmented Generation,
 KDF,Key Derivation Function,"A cryptographic algorithm that derives one or more secret keys from a password, passphrase, master key, or other shared secret."
 MDR,Managed Detection and Response,"A cybersecurity service in which a third-party provider continuously monitors an organization's environment to detect threats, investigate suspicious activity, and support incident response."
 MFA,Multi-Factor Authentication,"A security method that requires users to verify their identity with at least two distinct factors—something they know, have, or are—before granting access."
+MSSP,Managed Security Service Provider,"A third-party provider that remotely delivers, manages, monitors, and supports cybersecurity technologies and security operations for client organizations."
 NAC,Network Access Control,"A security framework that verifies users and devices before granting network access, enforcing policies based on identity, device type, location, and security posture."
 NGAV,Next-Generation AntiVirus,"An endpoint security solution, beyond traditional signature-based detection, that uses behavioral analysis, machine learning, and threat intelligence to detect and block known and unkown threats."
 NGFW,Next Generation FireWall,"Inspects and controls network traffic, identifies applications, and blocks attacks and exploits."
