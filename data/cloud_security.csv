@@ -3,13 +3,15 @@ CaaS,Container as a Service,"A cloud service model that provides a managed platf
 CASB,Cloud Access Security Broker,A security solution that mediates access between users and cloud services to enforce organizational policies and protect cloud applications and data.
 CNAPP,Cloud-Native Application Protection Platform,"An integrated security platform that protects cloud-native applications throughout their lifecycle, from development through deployment and runtime."
 CSPM,Cloud Security Posture Management,"Tools and processes that continuously monitor cloud environments for misconfigurations, compliance violations, and security risks, then guide or automate remediation."
+CWS,Cloud Web Security,"Cisco Systems’ cloud-delivered SWG service that inspected, filtered, and controlled web traffic to provide malware protection, application visibility, and protection for roaming users against web threats."
 FWaaS,Firewall as a Service,"A cloud-delivered firewall that provides network filtering, threat prevention, and access control without on-premises hardware."
-GCP,Google Cloud Platform,
+GCP,Google Cloud Platform,"Google’s cloud platform that provides infrastructure, platform, data, security, AI, and application services through a global network of cloud regions."
 IaaS,Infrastructure as a Service,"A cloud computing model in which a provider supplies virtualized compute, storage, and networking resources."
 IaC,Infrastructure as Code,"The practice of defining, deploying, and managing infrastructure through code and configuration files rather than manual setup."
 PaaS,Platform as a Service,"A cloud computing model that provides a managed environment for developing, deploying, and running applications, while the provider manages the platform resources."
 PaC,Policy as Code,"The practice of defining, managing, and enforcing policies as machine-readable code that can be versioned, tested, automated, and integrated into software delivery and infrastructure workflows."
 SaaS,Software as a Service,"A cloud computing model in which software applications are hosted and managed by a provider and accessed by customers over the internet, typically through a web browser or application."
 SASE,Secure Access Service Edge,"A cloud-delivered architecture that combines networking and security services—such as SD-WAN, secure web gateways, CASB, firewalls, and Zero Trust Network Access—to provide secure access to applications and resources from anywhere."
+SIG,Secure Internet Gateway,"A cloud-delivered security architecture that unifies SWG, CASB, firewall services, DNS security, and threat protection to secure internet and cloud access."
 SSE,Security Service Edge,"A cloud-delivered Cisco Systems security architecture that integrates multiple security controls into a unified service to secure user access to applications, internet resources, and data from anywhere."
 SSPM,SaaS Security Posture Management,"A security approach and category of tools that continuously monitors SaaS applications for security risks, misconfigurations, excessive permissions, and compliance issues."

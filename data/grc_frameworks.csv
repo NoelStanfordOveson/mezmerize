@@ -19,6 +19,7 @@ CSRC,Computer Security Resource Center,"Operated by NIST, it provides cybersecur
 CUI,Controlled Unclassified Information,"Unclassified information created or held by the government, or on its behalf, that requires safeguarding or dissemination controls under applicable laws, regulations, or policies."
 DISA,Defense Information Systems Agency,
 DLP,Data Loss Prevention,Detects the unauthorized transmission or disclosure of sensitive data and prevents its occurrence.
+E&O,Errors and Omissions,"A form of professional liability insurance that covers claims arising from alleged negligence, errors, misstatements, omissions, or failures in providing professional services."
 e-PHI,Electronic Protected Health Information,"PHI that is created, received, maintained, or transmitted electronically."
 FISMA,Federal Information Security Modernization Act,"A U.S. federal law requiring federal agencies to develop, implement, and maintain risk-based information security programs—including security controls, continuous monitoring, and compliance reporting—to protect government information and systems, including those operated by contractors on the government’s behalf."
 GDPR,General Data Protection Regulation,Data privacy protection framework applying to the European Union.
@@ -42,3 +43,4 @@ SEWP,Solutions for Enterprise-Wide Procurement,"A GWAC program administered by N
 SOC 2,System and Organization Controls 2,"An attestation report that evaluates based on a Type whether a service organization’s controls are designed and operating effectively to protect customer data, based on criteria developed by the AICPA."
 SP,Special Publication,An official guidance document published by the NIST.
 STIG,Security Technical Implementation Guide,
+TLP,Traffic Light Protocol,"A system that defines and communicates sharing restrictions for threat intelligence, incident data, and other sensitive security information to guide its distribution."

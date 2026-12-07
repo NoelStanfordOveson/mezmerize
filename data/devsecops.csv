@@ -2,10 +2,11 @@ acronym,full_name,description
 API,Application Programming Interface,"A defined set of rules and methods that enables applications, services, and systems to communicate and exchange data, supporting integration, automation, and interoperability without direct access to their underlying code."
 CAPTCHA,Completely Automated Public Turing test to tell Computers and Humans Apart,
 CD,Continuous Delivery/Deployment,"A 2 part process that refers to the integration, testing, and delivery of code changes."
-CDN,Content Delivery Network,A geographically distributed network of proxy servers and corresponding data centers.
+CDN,Content Delivery Network,"A geographically distributed server network that caches and delivers content near users to improve the performance, availability, scalability, and security of websites, applications, and digital services."
 CI,Continuous Integration,The practice of automatically and frequently integrating code changes into a shared source code repository.
 CI/CD,Continuous Integration and Continuous Delivery,"A software development practice that automates application building, testing, and deployment to deliver changes quickly and reliably."
 CIA,"Confidentiality, Integrity, Availability","A foundational cybersecurity model—Confidentiality, Integrity, and Availability—used to guide security controls and assess information—system risks."
+CSRF,Cross-Site Request Forgery,A web vulnerability that tricks an authenticated user’s browser into sending an unauthorized request to a trusted website.
 CSS,Cascading Style Sheets,
 CSV,Comma-Separated Values,"A plain-text file format used to store tabular data, in which each line represents a row and individual values are separated by commas."
 DAST,Dynamic Application Security Testing,A black-box security testing tool that evaluates a running application externally to identify runtime vulnerabilities.
