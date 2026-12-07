@@ -26,8 +26,8 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   arrows; input_or_esc can start with text and can take a history list (see Recents).
 - `mez_cards.py` (middle): card logic, no screens. Reads and writes the CSVs (read_rows,
   write_sorted), identifies cards and finds them in decks (version_of, find_row,
-  decks_with_version, decks_with_acronym, deck_notes), and keeps master.csv current
-  (update_master).
+  decks_with_version, decks_with_acronym, deck_notes), keeps master.csv current
+  (update_master), and reads and writes notes (split_notes, notes_for, save_notes).
 - `manage_acronyms.py`: the screens for lookup, add, edit, delete, copy, and move.
   show_caution draws every CAUTION box.
 - `study_flashcards.py` and `manage_decks.py`: study_flashcards imports lookup_acronym from manage_acronyms,
@@ -44,7 +44,8 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
 
 ## Data rules
 
-- Decks are CSVs in `data/` with the header `acronym,full_name,description`. Each file is
+- Decks are CSVs in `data/` with the header `acronym,full_name,description`; master.csv
+  adds a fourth column, `notes` (see Notes). Each file is
   named after its deck label: lowercase, spaces and slashes as underscores
   (`IS Engineering` -> `is_engineering.csv`, `GRC/Frameworks` -> `grc_frameworks.csv`).
   Read with utf-8-sig; written sorted by acronym, utf-8, LF line endings.
@@ -76,7 +77,10 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
 - Copying puts a card, exactly as it is, into one other built-in deck. Decks that already
   hold that exact version can't be picked; a deck with a different version can (that
   version is shown in the VERSION CONFLICT card). master.csv gets the version only if it
-  lacks it.
+  lacks it. In the Copy/Move deck list each deck keeps its own number (BUILTIN_DECKS
+  order), even when some can't be picked. Copy asks `Copy which?` only when the matches
+  are different versions (identical copies count once); Move still asks for every match,
+  since it moves one deck's card.
 - Moving copies a card into one other built-in deck, then removes it from its own deck
   (target written first, then the source). Same deck-pick rules as copying
   (choose_destination). master.csv is never touched by a move. After a move, a
@@ -84,6 +88,18 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   its new deck label.
 - Every write to master.csv first copies it to data/master.bak (one step of undo;
   *.bak is in .gitignore).
+- Notes: free-form text (links, sources, reminders) kept only in master.csv's `notes`
+  column (MASTER_FIELDS); decks keep three columns (write_sorted drops the field with
+  extrasaction="ignore"). Notes belong to the version: every copy of that version shows
+  the same notes, whatever deck it's in. Several notes share the field, joined with
+  ` | ` (NOTE_SEPARATOR); the user never types or sees the pipe. Notes are never part of
+  a card's identity and never make a row incomplete; deck health ignores them.
+  - They follow the card: Edit's new version takes them along (update_master); Delete's
+    K leaves them on the backlog row; R removes them with the row. Copy and Move carry
+    nothing (master already has them).
+  - Add asks for notes after Description. Notes added to a version master already has
+    go after its notes; filling in a backlog row's description keeps the row's notes.
+  - A stray (in a deck, not in master) can't have notes until it's in master.
 - Lookup matches on acronym only.
 - data/recent.txt holds the Recents list (ignored by git; each folder keeps its own).
 - Deck health (manage_decks) checks by version, not by acronym:
@@ -184,6 +200,35 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
 - Every value in a card lines up at column 13. Field labels and file headings are 12
   characters or fewer. DECK: for one deck, DECKS: for several (labels comma-separated,
   wrapped like DESCRIPTION).
+- NOTES: is the last field on every full card, always shown, even with no notes (then
+  `NOTES:` alone). Each note gets its own line with a bullet, even a single note: the
+  bullet `• ` at column 13 (under the other fields' text), the note's text at 15, and a
+  long note wraps under its text, not under the bullet (print_notes). A link is never
+  split (break_long_words=False, break_on_hyphens=False). Study cards hide notes until
+  the reveal. CAUTION cards show NOTES: only where notes are being written or lost:
+  PENDING WRITE on Add and PENDING FINAL DELETE (a removal takes them). PENDING DELETE
+  doesn't: a deck delete leaves the notes in master.
+- The notes screen (N = notes on a lookup): banner `NOTES - <ACRONYM>`, the card's top
+  (DECK / ACRONYM / FULL NAME, like the deck finder), then the notes numbered instead of
+  bulleted (`1.`, numbers in CHOICE_COLOR), or `(none yet)`. Keys, actions on top and add
+  just above navigation, as on the lookup: `E = edit note    D = delete note    C = copy
+  note` (only when there are notes), then `A = add note`, then `ESC = back to card
+  Q = quit`. E / D / C skip "which note?" when there's one note.
+  Several versions of the acronym: `Notes which?`, one choice per version (one_per_version).
+  A stray: `Can't add notes: <ACRONYM> isn't in the master list.` After each action the
+  screen redraws with its RESULT (`Saved. A note was added to SEG.`, `Saved. (2) notes
+  were added to SEG.`, `Saved. Note 2 was edited.`, `Deleted. Note 2 was removed from
+  SEG.`, `Copied. Note 1 was added to PII.`); ESC goes back to the lookup, which redraws
+  the card with its notes.
+- Adding notes (Add's `Notes:` and the notes screen's A) is one note per line. The screen
+  redraws first, and its usual keys are replaced by `Add notes, one per line.` (Add adds
+  ` (optional)`) and NOTES_KEYS: `ENTER on a blank line = done     ESC = cancel this
+  note`. ESC drops only the note being typed; the notes already typed are kept. A note
+  that wraps while typing is still one note (ask_for_notes). On Add, the whole card is
+  dropped only at PENDING WRITE (`ESC = forget it`).
+- Add's typing area has a dashed NEW CARD rule above DECK: (NEW_CARD_RULE), on the first
+  draw and on the redraw at Notes. Dashes mean a card being typed; `=` rules mean a card
+  that exists.
 - File headings list the work in the order it happens (a move shows COPY TO: above
   REMOVE FROM:, since the target is written first), while questions follow the card's
   journey (from / to).
@@ -224,10 +269,10 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   Question: `Remove this card from the master list now?`; keys `R = remove it     K or
   ESC = keep it (backlog)` (the deck delete is already done, so ESC can only mean keep).
   The redraw after an answer drops the hint.
-- Key lines are actions on top, navigation below. Lookup: `A = add` always (found or
-  not), plus `E = edit    D = delete    C = copy    M = move` for found built-in cards,
-  then `ENTER = new lookup    + = decks    ESC = menu    Q = quit` (+ only when a card
-  is shown). After an edit or delete: `ENTER = new lookup    ESC = menu    Q = quit`
+- Key lines are actions on top, navigation below. Lookup, for found built-in cards:
+  `E = edit    D = delete    C = copy    M = move    N = notes`; then `A = add` on its
+  own line, always (found or not), just above `ENTER = new lookup    + = decks    ESC =
+  menu    Q = quit` (+ only when a card is shown). After an edit or delete: `ENTER = new lookup    ESC = menu    Q = quit`
   (next_step); after a copy or move, `+ = decks` too. After adding from a lookup:
   `A = add another` above `ENTER = new lookup ...`. ESC = menu leaves the lookup.
   Navigation keys are in capitals.
@@ -291,8 +336,9 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   `from:` plain, the rest orange. Names in sentences and questions are colored with
   `words=` (the source deck, never the target). Lookup `Found in:` / `Also in:` orange.
 - **Blue = things reported** (cyan looked too close to green): RESULT_LEAD (every
-  `RESULT:`), NO_CHANGES, `Can't edit` / `Can't delete` / `Can't move`, and the Copy/Move
-  Deck List notes.
+  `RESULT:`), the result word after it (`Saved.`, `Deleted.`, `Copied.`, `Moved.`,
+  `Kept.`, `Removed.`), NO_CHANGES, `Can't edit` / `Can't delete` / `Can't move` / `Can't
+  add notes:` / `Can't copy:`, and the Copy/Move Deck List notes.
 - **Green = a key to press:** color_keys() colors just the key (ENTER, ESC, Q, A, E, +,
   the arrows, ...), never `or` or the words after `=`. Menu choices (`1.`, `A.`,
   `1 = Cybersecurity`, `1-8 = visit`) use CHOICE_COLOR through menu_key() and
@@ -355,6 +401,9 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   with nothing (markers, notes) to the right of the code: long lines scroll off.
 - After I type a change, check the file: compile it, read it, and run it on a scratch
   copy of the data before moving on.
+- When a session starts or I come back from a break, diff my working file against the
+  last tested copy first, so nothing half-done carries on unnoticed. I don't leave a
+  session in the middle of a block.
 - Test plans: a two-column table, Step | Expected result.
 - Tell me when to commit, with a GitHub Desktop summary and description, each in its own
   code box so I can copy and paste them. No Co-Authored-By or session lines in commit
@@ -365,11 +414,18 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   list each function with its arguments (`# 1a. draw_card(card, number, total, hidden=())`)
   so I can see what it takes from the top of the file. study_flashcards and manage_decks
   do; the other files will follow.
+- Inline comments start at the same column all through a file: manage_decks.py 61,
+  mez_common.py 69, manage_acronyms.py and mez_cards.py 73, study_flashcards.py and
+  mezmerize.py 77. Name the file's comment column with every snippet, and when checking
+  my typing, flag any comment that's missing or off its column.
 - No blank line after a module docstring.
 - Imports in three groups with a blank line between: standard library, third-party, ours.
 - Two blank lines after the imports and constants at the top, before every numbered
   section (# 2., # 3., ...), and before main. One blank line between lettered
-  sub-sections and between other functions. Inside a function, one blank line at most.
+  sub-sections and between other functions. Inside a function, Claude puts blank lines
+  wherever they help the reading (between steps, and between the branches that handle
+  each choice, so the code under each one stands out, as in lookup_acronym); I decide
+  which to keep or take out.
 - Cosmetic changes (anything that changes what the screen shows: spacing, wording,
   layout) get their own commit. Comments, the index, and other internal tidy-ups
   aren't cosmetic; they go in with the code change they belong to.
@@ -380,5 +436,8 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   `.git/index.lock`). If GitHub Desktop ever says "A lock file already exists", delete the
   0-byte `.git\index.lock` in File Explorer (hidden items on), and nothing else in `.git`.
   Never rename a lock file out of the way.
+- A file named like `manage_acronyms (# Edit conflict <date> <code> #).py` is a leftover
+  from file sync (a save while Claude was reading). Never commit it; I delete it in File
+  Explorer.
 - The plan, decisions, branch order, and someday list are kept in the project's
   claude/bookmarks.md, not here.
