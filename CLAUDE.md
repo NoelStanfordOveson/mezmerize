@@ -210,9 +210,10 @@ py manage_decks.py       # deck health: audit data/master.csv against the decks
   doesn't: a deck delete leaves the notes in master.
 - The notes screen (N = notes on a lookup): banner `NOTES - <ACRONYM>`, the card's top
   (DECK / ACRONYM / FULL NAME, like the deck finder), then the notes numbered instead of
-  bulleted (`1.`, numbers in CHOICE_COLOR), or `(none yet)`. Keys: `A = add a note    E =
-  edit a note    D = delete a note`, `C = copy a note`, `ESC = back to card    Q = quit`
-  (only A when there are no notes). E / D / C skip "which note?" when there's one note.
+  bulleted (`1.`, numbers in CHOICE_COLOR), or `(none yet)`. Keys, actions on top and add
+  just above navigation, as on the lookup: `E = edit note    D = delete note    C = copy
+  note` (only when there are notes), then `A = add note`, then `ESC = back to card
+  Q = quit`. E / D / C skip "which note?" when there's one note.
   Several versions of the acronym: `Notes which?`, one choice per version (one_per_version).
   A stray: `Can't add notes: <ACRONYM> isn't in the master list.` After each action the
   screen redraws with its RESULT (`Saved. A note was added to SEG.`, `Saved. (2) notes

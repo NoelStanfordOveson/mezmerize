@@ -1487,14 +1487,10 @@ def show_notes(card):
         draw_notes(card, notes, message)
         message = None
         keys = ["a", "esc", "q"]
-        actions = "A = add a note"
         if notes:
             keys += ["e", "d", "c"]
-            actions += "    E = edit a note    D = delete a note"
-            print(color_keys(actions))
-            print(color_keys("C = copy a note"))
-        else:
-            print(color_keys(actions))
+            print(color_keys("E = edit note    D = delete note    C = copy note"))
+        print(color_keys("A = add note"))                               # add sits just above navigation
         print(color_keys("ESC = back to card    Q = quit"), end="", flush=True)
 
         action = read_key(keys)
